@@ -31,3 +31,19 @@ Run `status` first. If the profile is not ready, follow the setup preflight in `
 17. If the operator cancels, run `confirm <cancel_token>`.
 
 Do not post if the target message is missing. The CLI will reject reply posting without a target message ID.
+
+## Interrupted or failed confirmation
+
+Confirmation atomically claims a draft and consumes both action tokens before
+calling Telegram. Cancellation is terminal. A competing CLI or MCP process cannot
+send the same draft after another process claims or cancels it.
+
+A gateway exception, missing send receipt, or interrupted process can mean delivery
+occurred. Drafts in `posting` or `delivery_unknown` must be reconciled against the
+Telegram conversation; never retry their tokens or reset their state. If delivery
+is ruled out, create a new draft and obtain a fresh explicit operator approval.
+Local validation failures before a claim leave the draft available.
+
+Upgrade or stop older CLI installations sharing the profile before using MCP
+confirmation: older code does not honor these transitions. A token binds a saved
+action, target and text; it is not evidence of human approval.

@@ -406,8 +406,14 @@ def command_knowledge_add(args: argparse.Namespace) -> int:
 def command_confirm(args: argparse.Namespace) -> int:
     config, db = db_for_args(args)
     try:
-        credentials = load_telegram_credentials(config.credentials_path)
-        result = apply_confirmation(db, args.token, TelethonGateway(config.session_path, credentials.api_id, credentials.api_hash))
+        # Cancellation and invalid tokens must not require Telegram credentials.
+        with db.connect() as conn:
+            confirmation = conn.execute("SELECT action FROM confirmations WHERE token = ?", (args.token,)).fetchone()
+        gateway = None
+        if confirmation is not None and confirmation["action"] == "post":
+            credentials = load_telegram_credentials(config.credentials_path)
+            gateway = TelethonGateway(config.session_path, credentials.api_id, credentials.api_hash)
+        result = apply_confirmation(db, args.token, gateway)
         return emit({"ok": True, **result})
     except (ConfigError, OSError, json.JSONDecodeError):
         return emit({"ok": False, "error": MISSING_CREDENTIALS_ERROR}, 2)

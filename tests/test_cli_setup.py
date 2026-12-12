@@ -610,7 +610,7 @@ def test_status_ignores_failed_crawl_for_readiness(tmp_path, capsys, monkeypatch
     assert output["next_action"] == "crawl"
 
 
-def test_confirm_telegram_error_returns_json_and_keeps_token_retryable(tmp_path, capsys, monkeypatch):
+def test_confirm_telegram_error_returns_json_and_requires_reconciliation(tmp_path, capsys, monkeypatch):
     class FailingGateway:
         def __init__(self, *_args):
             pass
@@ -637,13 +637,14 @@ def test_confirm_telegram_error_returns_json_and_keeps_token_retryable(tmp_path,
     code = main(["confirm", draft["post_token"]])
     output = json.loads(capsys.readouterr().out)
     assert code == 2
-    assert output == {"ok": False, "error": "telegram unavailable"}
+    assert output["ok"] is False
+    assert output["error"].startswith("Delivery may have occurred.")
 
     monkeypatch.setattr("tg_support.cli.TelethonGateway", SuccessGateway)
-    assert main(["confirm", draft["post_token"]]) == 0
+    assert main(["confirm", draft["post_token"]]) == 2
     output = json.loads(capsys.readouterr().out)
-    assert output["ok"] is True
-    assert output["telegram_message_id"] == 777
+    assert output["ok"] is False
+    assert output["error"].startswith("Delivery may have occurred.")
 
 
 def test_draft_create_normalizes_literal_newline_text(tmp_path, capsys, monkeypatch):

@@ -121,3 +121,21 @@ def test_telethon_gateway_maps_history_and_reply(tmp_path):
         }
     ]
     assert gateway.send_reply("mailioio", "Thanks", 10) == {"message_id": 99}
+
+
+def test_noninteractive_unauthorized_session_never_starts_or_sends(tmp_path, monkeypatch):
+    from tg_support.telegram_client import TelegramError
+    import pytest
+    calls = []
+    class Unauthorized:
+        def __init__(self, *args): pass
+        def connect(self): calls.append('connect')
+        def disconnect(self): calls.append('disconnect')
+        def is_user_authorized(self): return False
+        def start(self): raise AssertionError('must not prompt')
+        def send_message(self, *args, **kwargs): raise AssertionError('must not send')
+    monkeypatch.setenv('TG_SUPPORT_NONINTERACTIVE', '1')
+    gateway = TelethonGateway(tmp_path / 'telegram.session', 123, 'fake', client_factory=Unauthorized)
+    with pytest.raises(TelegramError, match='Run login'):
+        gateway.send_reply('support', 'hello', 1)
+    assert calls == ['connect', 'disconnect']

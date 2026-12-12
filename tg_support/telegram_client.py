@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from datetime import timezone
 from pathlib import Path
@@ -51,6 +52,17 @@ class TelethonGateway:
 
     def _run(self, action):
         try:
+            if os.environ.get("TG_SUPPORT_NONINTERACTIVE") == "1":
+                # Telethon's context manager calls start(), which may prompt.
+                # MCP workers must only connect an already authorized session.
+                client = self._client()
+                try:
+                    client.connect()
+                    if not client.is_user_authorized():
+                        raise TelegramError("Telegram session is not authorized. Run login for this profile in a terminal.")
+                    return action(client)
+                finally:
+                    client.disconnect()
             with self._client() as client:
                 return action(client)
         except TelegramError:
